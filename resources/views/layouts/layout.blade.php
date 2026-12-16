@@ -169,6 +169,11 @@
                         <i class="ti ti-check me-1"></i>{{ session('success') }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
+                @elseif(request()->query('verified') === '1')
+                    <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
+                        <i class="ti ti-circle-check me-1"></i><strong>Payment verified!</strong> Your payment method has been verified and your account is ready for booking appointments.
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
                 @endif
 
                 @if(session('error'))

@@ -130,6 +130,11 @@ class PharmacyImportService
             if (!empty($updates)) {
                 if (!$dryRun) {
                     $existing->update($updates);
+                    try {
+                        app(DirectoryFacilitySyncService::class)->syncFromPharmacy($existing);
+                    } catch (Throwable $e) {
+                        Log::warning('Failed syncing updated pharmacy to directory_facilities: ' . $e->getMessage());
+                    }
                 }
                 return [
                     'action' => 'updated',
@@ -151,6 +156,11 @@ class PharmacyImportService
         $pharmacy = null;
         if (!$dryRun) {
             $pharmacy = Pharmacy::create($data);
+            try {
+                app(DirectoryFacilitySyncService::class)->syncFromPharmacy($pharmacy);
+            } catch (Throwable $e) {
+                Log::warning('Failed syncing new pharmacy to directory_facilities: ' . $e->getMessage());
+            }
         }
 
         return [

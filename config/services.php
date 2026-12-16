@@ -71,4 +71,17 @@ return [
         'search_url' => env('GMC_UK_SEARCH_URL', 'https://www.gmc-uk.org/registrants'),
         'cookie' => env('REQUEST_COOKIE', ''),
     ],
+
+    'faxage' => [
+        'enabled' => filter_var(env('FAXAGE_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'sandbox' => filter_var(env('FAXAGE_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
+        'endpoint' => env('FAXAGE_ENDPOINT', 'https://api.faxage.com/httpsfax.php'),
+        'username' => env('FAXAGE_USERNAME', ''),
+        'company' => env('FAXAGE_COMPANY', ''),
+        'password' => env('FAXAGE_PASSWORD', ''),
+        'caller_id' => env('FAXAGE_CALLER_ID', ''),
+        'notify_url' => env('FAXAGE_NOTIFY_URL', ''),
+        'webhook_secret' => env('FAXAGE_WEBHOOK_SECRET', ''),
+        'timeout' => (int) env('FAXAGE_TIMEOUT', 30),
+    ],
 ];

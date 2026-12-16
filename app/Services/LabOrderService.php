@@ -93,9 +93,11 @@ class LabOrderService
                 'laboratory_state_snapshot' => $laboratory->state,
                 'laboratory_postal_code_snapshot' => $laboratory->postal_code,
                 'laboratory_phone_snapshot' => $laboratory->phone,
+                'laboratory_fax_snapshot' => $laboratory->fax,
                 'laboratory_selected_at' => now(),
                 'laboratory_selected_by' => $doctor->user_id,
                 'email_status' => 'pending',
+                'fax_status' => 'not_sent',
             ]);
 
             foreach ($tests as $test) {

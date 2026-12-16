@@ -69,7 +69,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public static function generateUuid(): string
     {
         do {
-            $uuid = str_pad((string) mt_rand(0, 99999999), 8, '0', STR_PAD_LEFT);
+            $uuid = str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
             try {
                 $exists = static::where('uuid', $uuid)->exists();
             } catch (\Throwable $e) {

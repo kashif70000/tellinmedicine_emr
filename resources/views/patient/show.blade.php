@@ -152,8 +152,11 @@
 
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <p class="mb-1 text-muted fs-12">Patient ID</p>
-                        <p class="fw-semibold mb-0">#{{ $patient->id }}</p>
+                        <p class="mb-1 text-muted fs-12">Medical Record Number (MRN)</p>
+                        <p class="fw-semibold mb-0">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-12">{{ $patient->mrn ?? '—' }}</span>
+                            <span class="text-muted fs-12 ms-1">(ID #{{ $patient->id }})</span>
+                        </p>
                     </div>
                     <div class="col-md-4">
                         <p class="mb-1 text-muted fs-12">Phone Number</p>
@@ -232,6 +235,66 @@
                         </table>
                     </div>
                 @endif
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-semibold mb-0">
+                            <i class="ti ti-file-medical me-1 text-primary"></i> Patient Medical Reports &amp; Test Results
+                        </h6>
+                        <span class="badge bg-light text-dark border">{{ ($patient->medicalReports ?? collect())->count() }} files</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Type</th>
+                                    <th>Test Date</th>
+                                    <th>Provider / Lab</th>
+                                    <th>File</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($patient->medicalReports ?? collect() as $report)
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold text-dark">{{ $report->title }}</div>
+                                            @if($report->notes)
+                                                <small class="text-muted">{{ \Illuminate\Support\Str::limit($report->notes, 70) }}</small>
+                                            @endif
+                                        </td>
+                                        <td><span class="badge bg-light text-dark border">{{ $report->report_type_label }}</span></td>
+                                        <td>{{ $report->report_date ? $report->report_date->format('M d, Y') : '—' }}</td>
+                                        <td class="text-muted">{{ $report->provider_or_lab ?: '—' }}</td>
+                                        <td>
+                                            <span class="badge {{ $report->isPdf() ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info' }}">
+                                                {{ strtoupper(pathinfo($report->original_filename, PATHINFO_EXTENSION) ?: 'FILE') }}
+                                            </span>
+                                            <small class="text-muted">{{ $report->formatted_size }}</small>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="btn-group btn-group-sm">
+                                                <button type="button"
+                                                    class="btn btn-outline-primary py-0 px-2"
+                                                    onclick="openChartReportPreview({{ json_encode(route('medical-reports.file', [$report->id, 'inline' => 1])) }}, {{ json_encode($report->title) }}, {{ json_encode($report->isPdf()) }})">
+                                                    <i class="ti ti-eye"></i> Preview
+                                                </button>
+                                                <a href="{{ route('medical-reports.file', $report->id) }}" class="btn btn-outline-success py-0 px-2">
+                                                    <i class="ti ti-download"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="text-muted text-center py-3">No medical reports uploaded by this patient yet.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
 
                 <div class="d-flex gap-2">
                     <a href="{{ route('patients.index') }}" class="btn btn-outline-secondary btn-sm"><i class="ti ti-arrow-left"></i> Back to Patients</a>
@@ -401,7 +464,7 @@
                     <div class="d-flex justify-content-end gap-2 pt-2">
                         <button type="button" class="btn btn-light btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" id="rxSubmitBtn" class="btn btn-primary btn-sm px-4 shadow-sm">
-                            <i class="ti ti-check me-1"></i> Save & Send Prescription
+                            <i class="ti ti-check me-1"></i> Save Prescription
                         </button>
                     </div>
                 </form>
@@ -496,7 +559,7 @@
                     <div class="d-flex justify-content-end gap-2 pt-2">
                         <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" id="labSubmitBtn" class="btn btn-info text-white btn-sm px-4">
-                            <i class="ti ti-check me-1"></i> Save & Send Lab Order
+                            <i class="ti ti-check me-1"></i> Save Lab Order
                         </button>
                     </div>
                 </form>
@@ -531,6 +594,7 @@
                                 <th>Meds</th>
                                 <th>Destination Pharmacy</th>
                                 <th>Email</th>
+                                <th>Fax</th>
                                 <th class="text-end">Actions</th>
                             </tr>
                         </thead>
@@ -572,6 +636,7 @@
                                 <th>Tests</th>
                                 <th>Destination Laboratory</th>
                                 <th>Email</th>
+                                <th>Fax</th>
                                 <th class="text-end">Actions</th>
                             </tr>
                         </thead>
@@ -623,7 +688,10 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('rxPreferredPharmacyCard').style.display = 'block';
             document.getElementById('rxPreferredPharmacyName').textContent = preferredPharmacy.name;
             document.getElementById('rxPreferredPharmacyAddress').textContent = [preferredPharmacy.street_address, preferredPharmacy.city, preferredPharmacy.state, preferredPharmacy.postal_code].filter(Boolean).join(', ');
-            document.getElementById('rxPreferredPharmacyPhone').textContent = preferredPharmacy.phone ? 'Phone: ' + preferredPharmacy.phone : '';
+            document.getElementById('rxPreferredPharmacyPhone').textContent = [
+                preferredPharmacy.phone ? 'Phone: ' + preferredPharmacy.phone : '',
+                preferredPharmacy.fax ? 'Fax: ' + preferredPharmacy.fax : 'No US/CA fax on file'
+            ].filter(Boolean).join(' • ');
             document.getElementById('rxSelectedPharmacyId').value = preferredPharmacy.id;
             document.getElementById('rxChangePharmacyBtn').style.display = 'inline-block';
             document.getElementById('rxPharmacySearchSection').style.display = 'none';
@@ -636,7 +704,10 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('labPreferredLabCard').style.display = 'block';
             document.getElementById('labPreferredLabName').textContent = preferredLaboratory.name;
             document.getElementById('labPreferredLabAddress').textContent = [preferredLaboratory.street_address, preferredLaboratory.city, preferredLaboratory.state, preferredLaboratory.postal_code].filter(Boolean).join(', ');
-            document.getElementById('labPreferredLabPhone').textContent = preferredLaboratory.phone ? 'Phone: ' + preferredLaboratory.phone : '';
+            document.getElementById('labPreferredLabPhone').textContent = [
+                preferredLaboratory.phone ? 'Phone: ' + preferredLaboratory.phone : '',
+                preferredLaboratory.fax ? 'Fax: ' + preferredLaboratory.fax : 'No US/CA fax on file'
+            ].filter(Boolean).join(' • ');
             document.getElementById('labSelectedLaboratoryId').value = preferredLaboratory.id;
             document.getElementById('labChangeLabBtn').style.display = 'inline-block';
             document.getElementById('labLaboratorySearchSection').style.display = 'none';
@@ -1191,9 +1262,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     let html = '';
                     data.results.forEach(p => {
                         const addr = [p.street_address, p.city, p.state, p.postal_code].filter(Boolean).join(', ');
+                        const faxBadge = p.fax
+                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle fs-10 ms-1">Fax: ${escapeHtml(p.fax)}</span>`
+                            : `<span class="badge bg-light text-muted border fs-10 ms-1">No fax on file</span>`;
                         html += `
-                            <a href="javascript:void(0);" class="dropdown-item p-2 border-bottom rx-pharmacy-opt" data-id="${p.id}" data-name="${escapeHtml(p.display_name)}" data-addr="${escapeHtml(addr)}">
-                                <div class="fw-semibold text-dark fs-13">${escapeHtml(p.display_name)}</div>
+                            <a href="javascript:void(0);" class="dropdown-item p-2 border-bottom rx-pharmacy-opt" data-id="${p.id}" data-name="${escapeHtml(p.display_name)}" data-addr="${escapeHtml(addr)}" data-fax="${escapeHtml(p.fax || '')}">
+                                <div class="fw-semibold text-dark fs-13">${escapeHtml(p.display_name)} ${faxBadge}</div>
                                 <div class="text-muted fs-12">${escapeHtml(addr)}</div>
                             </a>
                         `;
@@ -1206,7 +1280,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             e.preventDefault();
                             document.getElementById('rxSelectedPharmacyId').value = this.dataset.id;
                             document.getElementById('rxSelectedPharmacyNamePreview').textContent = this.dataset.name;
-                            document.getElementById('rxSelectedPharmacyAddressPreview').textContent = this.dataset.addr;
+                            document.getElementById('rxSelectedPharmacyAddressPreview').textContent = [this.dataset.addr, this.dataset.fax ? 'Fax: ' + this.dataset.fax : 'No fax on file'].filter(Boolean).join(' • ');
                             document.getElementById('rxSelectedPharmacyPreview').style.display = 'block';
                             rxPharmaResults.style.display = 'none';
                             rxPharmaInput.value = '';
@@ -1329,13 +1403,26 @@ document.addEventListener('DOMContentLoaded', function () {
             rxRowCount = 0;
             addMedicationRow();
 
-            // SweetAlert notification
+            // SweetAlert notification with optional manual Send Fax action
             if (window.Swal) {
                 Swal.fire({
                     icon: 'success',
-                    title: 'Prescription Finalized!',
-                    html: `Reference: <strong>${data.prescription.reference_number}</strong><br>Destination: <strong>${data.prescription.pharmacy}</strong><br>Patient Email: <span class="badge bg-success-subtle text-success">${data.prescription.email_status}</span>`,
+                    title: 'Prescription Saved!',
+                    html: `Reference: <strong>${escapeHtml(data.prescription.reference_number)}</strong><br>Destination: <strong>${escapeHtml(data.prescription.pharmacy)}</strong><br>Destination Fax: <strong>${escapeHtml(data.prescription.destination_fax || 'Enter manually when faxing')}</strong><br>Patient Email: <span class="badge bg-success-subtle text-success">${escapeHtml(data.prescription.email_status)}</span>`,
                     confirmButtonColor: '#0d9488',
+                    confirmButtonText: 'Done',
+                    showDenyButton: true,
+                    denyButtonColor: '#2563eb',
+                    denyButtonText: '<i class="ti ti-printer"></i> Send Fax Now',
+                }).then((res) => {
+                    if (res.isDenied && data.prescription.fax_send_url) {
+                        sendOrderFaxPrompt(
+                            data.prescription.fax_send_url,
+                            data.prescription.pharmacy,
+                            data.prescription.destination_fax || '',
+                            'Prescription'
+                        );
+                    }
                 });
             } else {
                 alert(`Prescription saved successfully (${data.prescription.reference_number}).`);
@@ -1343,7 +1430,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .catch(err => {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save & Send Prescription';
+            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save Prescription';
             alertEl.innerHTML = `<div class="alert alert-danger py-2 fs-12">${escapeHtml(err.message)}</div>`;
         });
     };
@@ -1472,9 +1559,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     let html = '';
                     data.results.forEach(l => {
                         const addr = [l.street_address, l.city, l.state, l.postal_code].filter(Boolean).join(', ');
+                        const faxBadge = l.fax
+                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle fs-10 ms-1">Fax: ${escapeHtml(l.fax)}</span>`
+                            : `<span class="badge bg-light text-muted border fs-10 ms-1">No fax on file</span>`;
                         html += `
-                            <a href="javascript:void(0);" class="dropdown-item p-2 border-bottom lab-lab-opt" data-id="${l.id}" data-name="${escapeHtml(l.display_name)}" data-addr="${escapeHtml(addr)}">
-                                <div class="fw-semibold text-dark fs-13">${escapeHtml(l.display_name)}</div>
+                            <a href="javascript:void(0);" class="dropdown-item p-2 border-bottom lab-lab-opt" data-id="${l.id}" data-name="${escapeHtml(l.display_name)}" data-addr="${escapeHtml(addr)}" data-fax="${escapeHtml(l.fax || '')}">
+                                <div class="fw-semibold text-dark fs-13">${escapeHtml(l.display_name)} ${faxBadge}</div>
                                 <div class="text-muted fs-12">${escapeHtml(addr)}</div>
                             </a>
                         `;
@@ -1487,7 +1577,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             e.preventDefault();
                             document.getElementById('labSelectedLaboratoryId').value = this.dataset.id;
                             document.getElementById('labSelectedLaboratoryNamePreview').textContent = this.dataset.name;
-                            document.getElementById('labSelectedLaboratoryAddressPreview').textContent = this.dataset.addr;
+                            document.getElementById('labSelectedLaboratoryAddressPreview').textContent = [this.dataset.addr, this.dataset.fax ? 'Fax: ' + this.dataset.fax : 'No fax on file'].filter(Boolean).join(' • ');
                             document.getElementById('labSelectedLaboratoryPreview').style.display = 'block';
                             labLabResults.style.display = 'none';
                             labLabInput.value = '';
@@ -1545,7 +1635,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(data => {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save & Send Lab Order';
+            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save Lab Order';
 
             // Close modal
             const modal = bootstrap.Modal.getInstance(document.getElementById('labOrderModal'));
@@ -1560,8 +1650,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 Swal.fire({
                     icon: 'success',
                     title: 'Lab Order Saved!',
-                    html: `Reference: <strong>${data.lab_order.reference_number}</strong><br>Destination: ${data.lab_order.laboratory}<br>Tests ordered: ${data.lab_order.test_count}<br>Patient email: ${data.lab_order.email_status}`,
+                    html: `Reference: <strong>${escapeHtml(data.lab_order.reference_number)}</strong><br>Destination: <strong>${escapeHtml(data.lab_order.laboratory)}</strong><br>Destination Fax: <strong>${escapeHtml(data.lab_order.destination_fax || 'Enter manually when faxing')}</strong><br>Tests ordered: ${data.lab_order.test_count}<br>Patient email: ${escapeHtml(data.lab_order.email_status)}`,
                     confirmButtonColor: '#0284c7',
+                    confirmButtonText: 'Done',
+                    showDenyButton: true,
+                    denyButtonColor: '#2563eb',
+                    denyButtonText: '<i class="ti ti-printer"></i> Send Fax Now',
+                }).then((res) => {
+                    if (res.isDenied && data.lab_order.fax_send_url) {
+                        sendOrderFaxPrompt(
+                            data.lab_order.fax_send_url,
+                            data.lab_order.laboratory,
+                            data.lab_order.destination_fax || '',
+                            'Lab Order'
+                        );
+                    }
                 });
             } else {
                 alert(`Lab Order saved successfully (${data.lab_order.reference_number}).`);
@@ -1569,7 +1672,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .catch(err => {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save & Send Lab Order';
+            submitBtn.innerHTML = '<i class="ti ti-check me-1"></i> Save Lab Order';
             alertEl.innerHTML = `<div class="alert alert-danger py-2 fs-12">${escapeHtml(err.message)}</div>`;
         });
     };
@@ -1597,6 +1700,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 let html = '';
                 data.prescriptions.forEach(p => {
+                    const faxCell = renderFaxBadge(p.fax_status, p.fax_job_id, p.destination_fax, p.fax_error);
+                    const faxBtnLabel = (p.fax_status === 'queued' || p.fax_status === 'sent') ? 'Resend Fax' : 'Send Fax';
+                    const refreshBtn = p.fax_job_id
+                        ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-11" onclick="refreshOrderFaxStatus('${escapeHtml(p.fax_status_url)}', loadPrescriptionHistory)" title="Refresh FAXAGE status"><i class="ti ti-refresh"></i></button>`
+                        : '';
                     html += `
                         <tr>
                             <td>${escapeHtml(p.date)}</td>
@@ -1604,10 +1712,17 @@ document.addEventListener('DOMContentLoaded', function () {
                             <td><span class="badge bg-primary-subtle text-primary">${p.medication_count} meds</span></td>
                             <td>${escapeHtml(p.pharmacy_name)}</td>
                             <td><span class="badge ${p.email_status === 'Sent' ? 'bg-success' : 'bg-secondary'}">${escapeHtml(p.email_status)}</span></td>
+                            <td>${faxCell}</td>
                             <td class="text-end">
-                                <a href="${escapeHtml(p.view_url)}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2 fs-11">
-                                    <i class="ti ti-eye"></i> View
-                                </a>
+                                <div class="d-inline-flex gap-1 align-items-center">
+                                    <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fs-11" onclick="sendOrderFaxPrompt('${escapeHtml(p.fax_send_url)}', '${escapeHtml(p.pharmacy_name)}', '${escapeHtml(p.destination_fax || '')}', 'Prescription', loadPrescriptionHistory)">
+                                        <i class="ti ti-printer"></i> ${faxBtnLabel}
+                                    </button>
+                                    ${refreshBtn}
+                                    <a href="${escapeHtml(p.view_url)}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2 fs-11">
+                                        <i class="ti ti-eye"></i> View
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     `;
@@ -1642,6 +1757,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 let html = '';
                 data.lab_orders.forEach(o => {
+                    const faxCell = renderFaxBadge(o.fax_status, o.fax_job_id, o.destination_fax, o.fax_error);
+                    const faxBtnLabel = (o.fax_status === 'queued' || o.fax_status === 'sent') ? 'Resend Fax' : 'Send Fax';
+                    const refreshBtn = o.fax_job_id
+                        ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-11" onclick="refreshOrderFaxStatus('${escapeHtml(o.fax_status_url)}', loadLabOrderHistory)" title="Refresh FAXAGE status"><i class="ti ti-refresh"></i></button>`
+                        : '';
                     html += `
                         <tr>
                             <td>${escapeHtml(o.date)}</td>
@@ -1649,10 +1769,17 @@ document.addEventListener('DOMContentLoaded', function () {
                             <td><span class="badge bg-info-subtle text-info">${o.test_count} tests</span></td>
                             <td>${escapeHtml(o.laboratory_name)}</td>
                             <td><span class="badge ${o.email_status === 'Sent' ? 'bg-success' : 'bg-secondary'}">${escapeHtml(o.email_status)}</span></td>
+                            <td>${faxCell}</td>
                             <td class="text-end">
-                                <a href="${escapeHtml(o.view_url)}" target="_blank" class="btn btn-outline-info btn-sm py-0 px-2 fs-11">
-                                    <i class="ti ti-eye"></i> View
-                                </a>
+                                <div class="d-inline-flex gap-1 align-items-center">
+                                    <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fs-11" onclick="sendOrderFaxPrompt('${escapeHtml(o.fax_send_url)}', '${escapeHtml(o.laboratory_name)}', '${escapeHtml(o.destination_fax || '')}', 'Lab Order', loadLabOrderHistory)">
+                                        <i class="ti ti-printer"></i> ${faxBtnLabel}
+                                    </button>
+                                    ${refreshBtn}
+                                    <a href="${escapeHtml(o.view_url)}" target="_blank" class="btn btn-outline-info btn-sm py-0 px-2 fs-11">
+                                        <i class="ti ti-eye"></i> View
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     `;
@@ -1667,6 +1794,119 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     };
 
+    function renderFaxBadge(status, jobId, destFax, faxError) {
+        const s = status || 'not_sent';
+        let badge = '<span class="badge bg-light text-muted border">Not Sent</span>';
+        if (s === 'sent') {
+            badge = '<span class="badge bg-success">Sent</span>';
+        } else if (s === 'queued' || s === 'pending') {
+            badge = '<span class="badge bg-warning text-dark">Queued</span>';
+        } else if (s === 'failed') {
+            badge = `<span class="badge bg-danger" title="${escapeHtml(faxError || 'Failed')}">Failed</span>`;
+        }
+        const sub = jobId
+            ? `<div class="text-muted fs-10 mt-1">Job: ${escapeHtml(jobId)}</div>`
+            : (destFax ? `<div class="text-muted fs-10 mt-1">${escapeHtml(destFax)}</div>` : '');
+        return badge + sub;
+    }
+
+    window.sendOrderFaxPrompt = function(sendUrl, recipientName, defaultFax, typeLabel, reloadFn = null) {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        const dispatch = (faxNumber) => {
+            return fetch(sendUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ fax_number: faxNumber }),
+            })
+            .then(async res => {
+                const payload = await res.json();
+                if (!res.ok) {
+                    const firstErr = payload.errors ? Object.values(payload.errors).flat()[0] : null;
+                    throw new Error(firstErr || payload.message || 'Fax request failed.');
+                }
+                return payload;
+            });
+        };
+
+        if (window.Swal) {
+            Swal.fire({
+                title: `Send ${typeLabel} Fax`,
+                html: `<div class="text-start fs-13 mb-2">Destination: <strong>${escapeHtml(recipientName)}</strong><br><span class="text-muted fs-12">US/Canada 10-digit fax number required.</span></div>`,
+                input: 'text',
+                inputValue: defaultFax || '',
+                inputPlaceholder: 'e.g. (617) 555-0199',
+                showCancelButton: true,
+                confirmButtonText: 'Send Fax',
+                confirmButtonColor: '#0d9488',
+                showLoaderOnConfirm: true,
+                preConfirm: (val) => {
+                    return dispatch(val).catch(err => {
+                        Swal.showValidationMessage(err.message);
+                    });
+                },
+                allowOutsideClick: () => !Swal.isLoading(),
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    if (typeof reloadFn === 'function') reloadFn();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Fax Queued via FAXAGE',
+                        html: `${escapeHtml(result.value.message)}<br><small class="text-muted">Job ID: ${escapeHtml(result.value.fax?.job_id || 'N/A')} (${escapeHtml(result.value.fax?.mode || 'sandbox')})</small>`,
+                        confirmButtonColor: '#0d9488',
+                    });
+                }
+            });
+        } else {
+            const val = window.prompt(`Enter 10-digit US/Canada fax number for ${recipientName}:`, defaultFax || '');
+            if (!val) return;
+            dispatch(val)
+                .then(data => {
+                    if (typeof reloadFn === 'function') reloadFn();
+                    alert(data.message);
+                })
+                .catch(err => alert(err.message));
+        }
+    };
+
+    window.refreshOrderFaxStatus = function(statusUrl, reloadFn = null) {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        fetch(statusUrl, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+        })
+        .then(async res => {
+            const payload = await res.json();
+            if (!res.ok) throw new Error(payload.message || 'Unable to refresh fax status.');
+            return payload;
+        })
+        .then(data => {
+            if (typeof reloadFn === 'function') reloadFn();
+            if (window.Swal) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Fax Status Updated',
+                    text: data.message,
+                    confirmButtonColor: '#0d9488',
+                });
+            }
+        })
+        .catch(err => {
+            if (window.Swal) {
+                Swal.fire({ icon: 'error', title: 'Status Check Failed', text: err.message });
+            } else {
+                alert(err.message);
+            }
+        });
+    };
+
     function escapeHtml(str) {
         if (!str) return '';
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
@@ -1674,4 +1914,27 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endif
+<div class="modal fade" id="chartReportPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="chartReportPreviewTitle">Medical Report Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0" id="chartReportPreviewBody" style="min-height: 70vh; background: #f8fafc;"></div>
+        </div>
+    </div>
+</div>
+<script>
+    function openChartReportPreview(url, title, isPdf) {
+        document.getElementById('chartReportPreviewTitle').innerText = title || 'Medical Report Preview';
+        const body = document.getElementById('chartReportPreviewBody');
+        if (isPdf) {
+            body.innerHTML = `<iframe src="${url}" style="width:100%;height:75vh;border:0;"></iframe>`;
+        } else {
+            body.innerHTML = `<div class="p-3 text-center"><img src="${url}" alt="${title}" class="img-fluid rounded shadow-sm" style="max-height:72vh;"></div>`;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('chartReportPreviewModal')).show();
+    }
+</script>
 @endsection

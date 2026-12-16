@@ -155,23 +155,31 @@ btn.addEventListener('click', async function () {
         }
 
         // 3. Success case
-       if (result.paymentIntent.status === "succeeded" ||
+        if (result.paymentIntent.status === "succeeded" ||
             result.paymentIntent.status === "requires_capture") {
 
-            await fetch("/mark-verified", {
+            const verifyRes = await fetch("/mark-verified", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    "Accept": "application/json",
                     "X-CSRF-TOKEN": "{{ csrf_token() }}"
                 }
             });
 
+            if (!verifyRes.ok) {
+                throw new Error("Card authorized, but failed to update verification status (" + verifyRes.status + ").");
+            }
+
             window.location.href = "/dashboard?verified=1";
+            return;
         }
+
+        throw new Error("Unexpected payment status: " + result.paymentIntent.status);
 
     } catch (error) {
         console.error(error);
-        errorBox.textContent = "Payment failed. Try again.";
+        errorBox.textContent = error && error.message ? error.message : "Payment failed. Try again.";
         btn.disabled = false;
         btn.innerText = "Verify & Pay";
     }

@@ -166,6 +166,11 @@ class LabImportService
             if (!empty($updates)) {
                 if (!$dryRun) {
                     $existing->update($updates);
+                    try {
+                        app(DirectoryFacilitySyncService::class)->syncFromLaboratory($existing);
+                    } catch (Throwable $e) {
+                        Log::warning('Failed syncing updated laboratory to directory_facilities: ' . $e->getMessage());
+                    }
                 }
                 return [
                     'action' => 'updated',
@@ -187,6 +192,11 @@ class LabImportService
         $laboratory = null;
         if (!$dryRun) {
             $laboratory = Laboratory::create($data);
+            try {
+                app(DirectoryFacilitySyncService::class)->syncFromLaboratory($laboratory);
+            } catch (Throwable $e) {
+                Log::warning('Failed syncing new laboratory to directory_facilities: ' . $e->getMessage());
+            }
         }
 
         return [

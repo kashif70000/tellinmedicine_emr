@@ -4,7 +4,7 @@
 
 @php
     $userRole = auth()->user()->role;
-    $patientColspan = $userRole === 'doctor' ? 9 : 8;
+    $patientColspan = $userRole === 'doctor' ? 10 : 9;
 @endphp
 
 @section('content')
@@ -18,7 +18,7 @@
         <div class="mb-3">
             <div class="input-group">
                 <span class="input-group-text"><i class="ti ti-search"></i></span>
-                <input type="text" id="filter-search" class="form-control" placeholder="Search by name or email..." value="{{ request('search') }}">
+                <input type="text" id="filter-search" class="form-control" placeholder="Search by name, email, or MRN..." value="{{ request('search') }}">
                 <button type="button" id="filter-reset" class="btn btn-outline-primary"><i class="ti ti-x"></i> Reset</button>
             </div>
         </div>
@@ -35,6 +35,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
+                        <th>MRN</th>
                         <th>Name</th>
                         <th>Email</th>
                         <th>Age</th>
@@ -51,6 +52,7 @@
                     @forelse($patients as $patient)
                         <tr>
                             <td>{{ $patient->id }}</td>
+                            <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ $patient->ensureMrn() }}</span></td>
                             <td>{{ $patient->user->name }}</td>
                             <td>{{ $patient->user->email }}</td>
                             <td>{{ $patient->age }}</td>
@@ -161,6 +163,7 @@
 
             return `<tr>
                 <td>${patient.id}</td>
+                <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">${esc(patient.mrn || '—')}</span></td>
                 <td>${esc(patient.name)}</td>
                 <td>${esc(patient.email)}</td>
                 <td>${esc(patient.age)}</td>

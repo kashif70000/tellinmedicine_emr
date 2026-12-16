@@ -8,7 +8,45 @@ use Illuminate\Database\Eloquent\Model;
 class Patient extends Model
 {
     use HasFactory;
-    protected $fillable = ['user_id', 'age', 'gender', 'blood_group', 'is_payment_method_verified', 'phone', 'dob', 'address', 'is_verified'];
+    protected $fillable = ['user_id', 'mrn', 'age', 'gender', 'blood_group', 'is_payment_method_verified', 'phone', 'dob', 'address', 'is_verified'];
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($patient) {
+            if (empty($patient->mrn)) {
+                $patient->mrn = static::generateMrn();
+            }
+        });
+    }
+
+    public static function generateMrn(): string
+    {
+        do {
+            $mrn = str_pad((string) random_int(0, 9999999), 7, '0', STR_PAD_LEFT);
+            try {
+                $exists = static::where('mrn', $mrn)->exists();
+            } catch (\Throwable $e) {
+                $exists = false;
+            }
+        } while ($exists);
+
+        return $mrn;
+    }
+
+    public function ensureMrn(): string
+    {
+        if (! empty($this->mrn)) {
+            return $this->mrn;
+        }
+
+        $this->forceFill([
+            'mrn' => static::generateMrn(),
+        ])->saveQuietly();
+
+        return $this->mrn;
+    }
 
     protected function casts(): array
     {
@@ -48,6 +86,11 @@ class Patient extends Model
     public function labOrders()
     {
         return $this->hasMany(LabOrder::class);
+    }
+
+    public function medicalReports()
+    {
+        return $this->hasMany(PatientMedicalReport::class);
     }
 
     public function invoices()

@@ -30,7 +30,8 @@ class PatientController extends Controller
                     $query->join('users', 'users.id', '=', 'patients.user_id')
                         ->where(function ($userQuery) use ($search) {
                             $userQuery->where('users.name', 'like', '%' . $search . '%')
-                                ->orWhere('users.email', 'like', '%' . $search . '%');
+                                ->orWhere('users.email', 'like', '%' . $search . '%')
+                                ->orWhere('patients.mrn', 'like', '%' . $search . '%');
                         });
                 })
                 ->with([
@@ -67,10 +68,11 @@ class PatientController extends Controller
         } else {
             $patients = Patient::with('user')
                 ->when($search !== '', function ($query) use ($search) {
-                    $query->whereHas('user', function ($userQuery) use ($search) {
-                        $userQuery->where('name', 'like', '%' . $search . '%')
-                            ->orWhere('email', 'like', '%' . $search . '%');
-                    });
+                    $query->where('mrn', 'like', '%' . $search . '%')
+                        ->orWhereHas('user', function ($userQuery) use ($search) {
+                            $userQuery->where('name', 'like', '%' . $search . '%')
+                                ->orWhere('email', 'like', '%' . $search . '%');
+                        });
                 })
                 ->paginate(10)
                 ->withQueryString();
@@ -83,6 +85,7 @@ class PatientController extends Controller
                 'rows' => $patients->map(function ($patient) use ($userRole) {
                     return [
                         'id' => $patient->id,
+                        'mrn' => $patient->mrn,
                         'name' => $patient->user->name,
                         'email' => $patient->user->email,
                         'age' => $patient->age,
@@ -170,12 +173,14 @@ class PatientController extends Controller
     public function show(Patient $patient)
     {
         $user = Auth::user();
+        $patient->ensureMrn();
 
         if ($user?->role === 'doctor') {
             $doctorId = $user->doctor?->id;
 
             $patient->load([
                 'user',
+                'medicalReports' => fn ($q) => $q->with('appointment')->orderByDesc('report_date')->orderByDesc('created_at'),
                 'appointments' => function ($query) use ($doctorId) {
                     $query->when($doctorId, function ($q) use ($doctorId) {
                         $q->where('doctor_id', $doctorId);
@@ -187,9 +192,15 @@ class PatientController extends Controller
             ]);
         } elseif ($user?->role === 'patient') {
             abort_unless($patient->id === $user->patient?->id, 403);
-            $patient->load('user');
+            $patient->load([
+                'user',
+                'medicalReports' => fn ($q) => $q->with('appointment')->orderByDesc('report_date')->orderByDesc('created_at'),
+            ]);
         } else {
-            $patient->load('user');
+            $patient->load([
+                'user',
+                'medicalReports' => fn ($q) => $q->with('appointment')->orderByDesc('report_date')->orderByDesc('created_at'),
+            ]);
         }
 
         return view('patient.show', compact('patient'));

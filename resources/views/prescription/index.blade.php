@@ -41,6 +41,7 @@
                         @endif
                         <th>Diagnosis</th>
                         <th>Prescribed On</th>
+                        <th>Fax Status</th>
                         <th>Status</th>
                         <th class="text-end">Action</th>
                     </tr>
@@ -97,6 +98,19 @@
 
                         <td>
                             {{ $rx->created_at->format('d M Y') }}
+                        </td>
+
+                        <td>
+                            @php $fx = $rx->fax_status ?? 'not_sent'; @endphp
+                            @if($fx === 'sent')
+                                <span class="badge bg-success-subtle text-success border border-success">Sent</span>
+                            @elseif($fx === 'queued')
+                                <span class="badge bg-warning-subtle text-warning border border-warning">Queued</span>
+                            @elseif($fx === 'failed')
+                                <span class="badge bg-danger-subtle text-danger border border-danger">Failed</span>
+                            @else
+                                <span class="badge bg-light text-muted border">Not Sent</span>
+                            @endif
                         </td>
 
                         <td>

@@ -179,15 +179,27 @@
                                         <i class="ti ti-shield-check"></i><span>License Verification</span>
                                     </a>
                                 </li>
+                                <li class="{{ $nav('admin.fax-logs.*') }}">
+                                    <a href="{{ route('admin.fax-logs.index') }}">
+                                        <i class="ti ti-printer"></i><span>Fax Logs</span>
+                                    </a>
+                                </li>
                                 {{-- <li class="{{ $nav('admin.doctor-license-lookup.*') }}">
                                     <a href="{{ route('admin.doctor-license-lookup.index') }}">
                                         <i class="ti ti-stethoscope"></i><span>DoctorLicenseLookup</span>
                                     </a>
                                 </li> --}}
-                                <li class="{{ $nav('admin.directory-scraper.*') }}">
-                                    <a href="{{ route('admin.directory-scraper.index') }}">
-                                        <i class="ti ti-database"></i><span>Labs & Pharmacies</span>
+                                <li class="submenu">
+                                    <a href="javascript:void(0);" class="{{ request()->routeIs('admin.locations.*', 'admin.directory-scraper.*') ? 'active subdrop' : '' }}">
+                                        <i class="ti ti-map-pins"></i><span>Locations</span>
+                                        <span class="menu-arrow"></span>
                                     </a>
+                                    <ul>
+                                        <li><a class="{{ request()->is('admin/locations/hospitals*') ? 'active' : '' }}" href="{{ route('admin.locations.index', 'hospitals') }}">Hospitals</a></li>
+                                        <li><a class="{{ request()->is('admin/locations/pharmacies*') ? 'active' : '' }}" href="{{ route('admin.locations.index', 'pharmacies') }}">Pharmacies</a></li>
+                                        <li><a class="{{ request()->is('admin/locations/laboratories*') ? 'active' : '' }}" href="{{ route('admin.locations.index', 'laboratories') }}">Labs</a></li>
+                                        <li><a class="{{ request()->routeIs('admin.directory-scraper.*') ? 'active' : '' }}" href="{{ route('admin.directory-scraper.index') }}">Scraper</a></li>
+                                    </ul>
                                 </li>
                             <li class="submenu">
                                     <a href="javascript:void(0);" class="{{ $nav('admin.settings.*') }}">
@@ -226,6 +238,11 @@
                                 <li class="{{ $nav('prescriptions.*') }}">
                                     <a href="{{ route('prescriptions.index') }}">
                                         <i class="ti ti-prescription"></i><span>Prescriptions</span>
+                                    </a>
+                                </li>
+                                <li class="{{ $nav('patient.medical-reports.*') }}">
+                                    <a href="{{ route('patient.medical-reports.index') }}">
+                                        <i class="ti ti-file-medical"></i><span>Medical Records</span>
                                     </a>
                                 </li>
                                 <li class="{{ $nav('invoices.*') }}">

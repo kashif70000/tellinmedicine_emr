@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DirectoryFacility;
 use App\Models\Laboratory;
 use App\Models\Pharmacy;
 use App\Services\LabImportService;
@@ -26,8 +27,8 @@ class DirectoryScraperController extends Controller
     {
         $this->authorizeAdmin();
 
-        $pharmacyCount = Pharmacy::count();
-        $labCount = Laboratory::count();
+        $pharmacyCount = DirectoryFacility::ofType(DirectoryFacility::TYPE_PHARMACY)->count();
+        $labCount = DirectoryFacility::ofType(DirectoryFacility::TYPE_LABORATORY)->count();
 
         // Recent imports for preview
         $recentPharmacies = Pharmacy::latest()->limit(8)->get();
@@ -168,8 +169,8 @@ class DirectoryScraperController extends Controller
 
         // Fresh totals
         $results['current_totals'] = [
-            'pharmacies' => Pharmacy::count(),
-            'laboratories' => Laboratory::count(),
+            'pharmacies' => DirectoryFacility::ofType(DirectoryFacility::TYPE_PHARMACY)->count(),
+            'laboratories' => DirectoryFacility::ofType(DirectoryFacility::TYPE_LABORATORY)->count(),
         ];
 
         return response()->json($results);
@@ -186,25 +187,35 @@ class DirectoryScraperController extends Controller
         $search = trim((string) $request->input('q', ''));
         $state = trim((string) $request->input('state', ''));
 
-        if ($type === 'laboratories') {
-            $query = Laboratory::query();
-        } else {
-            $query = Pharmacy::query();
-        }
+        $facilityType = $type === 'laboratories'
+            ? DirectoryFacility::TYPE_LABORATORY
+            : DirectoryFacility::TYPE_PHARMACY;
+
+        $query = DirectoryFacility::query()
+            ->ofType($facilityType)
+            ->select([
+                'id',
+                'name',
+                'street_address',
+                'city',
+                'state',
+                'postal_code',
+                'country',
+                'phone',
+                'website',
+                'primary_source as source',
+                'created_at',
+            ]);
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'LIKE', "%{$search}%")
-                    ->orWhere('city', 'LIKE', "%{$search}%")
-                    ->orWhere('street_address', 'LIKE', "%{$search}%");
-            });
+            $query->search($search);
         }
 
         if ($state !== '') {
             $query->where('state', strtoupper($state));
         }
 
-        $records = $query->latest()->paginate(15);
+        $records = $query->orderByDesc('id')->paginate(15);
 
         return response()->json($records);
     }

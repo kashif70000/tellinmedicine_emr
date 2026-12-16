@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Patient;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,41 @@ class LoginController extends Controller
     {
         $this->middleware('guest')->except('logout');
         $this->middleware('auth')->only('logout');
+    }
+
+    protected function validateLogin(Request $request)
+    {
+        $request->validate([
+            $this->username() => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ]);
+    }
+
+    protected function credentials(Request $request)
+    {
+        $login = trim((string) $request->input($this->username()));
+        $password = $request->input('password');
+
+        if (preg_match('/^\d{7}$/', $login) && ! str_contains($login, '@')) {
+            $patient = Patient::where('mrn', $login)->with('user')->first();
+
+            if ($patient && $patient->user && $patient->user->role === 'patient') {
+                return [
+                    'email' => $patient->user->email,
+                    'password' => $password,
+                ];
+            }
+
+            return [
+                'email' => '__invalid_mrn__' . $login,
+                'password' => $password,
+            ];
+        }
+
+        return [
+            'email' => $login,
+            'password' => $password,
+        ];
     }
 
     protected function authenticated(Request $request, $user)

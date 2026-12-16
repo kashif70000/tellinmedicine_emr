@@ -94,9 +94,11 @@ class DashboardController extends Controller
                     ->latest('patients.id')
                     ->take(5)
                     ->get() : collect(),
-                'top_patients' => $doctorId ? Patient::withCount(['appointments' => function($q) use ($doctorId) {
+                'top_patients' => $doctorId ? Patient::whereHas('appointments', function($q) use ($doctorId) {
                     $q->where('doctor_id', $doctorId);
-                }])->having('appointments_count', '>', 0)->orderBy('appointments_count', 'desc')->take(5)->get() : collect(),
+                })->withCount(['appointments' => function($q) use ($doctorId) {
+                    $q->where('doctor_id', $doctorId);
+                }])->orderBy('appointments_count', 'desc')->take(5)->get() : collect(),
             ];
             return view('doctor.dashboard', compact('stats', 'user', 'doctorSchedules'));
         } elseif ($user->role === 'patient') {

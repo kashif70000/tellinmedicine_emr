@@ -8,9 +8,19 @@
 <div class="d-flex align-items-sm-center justify-content-between flex-wrap gap-2 mb-4">
     <div>
         <h4 class="fw-bold mb-0">Patient Dashboard</h4>
-        <p class="text-muted mb-0">Welcome, {{ $user->name }}</p>
+        <p class="text-muted mb-0">
+            Welcome, {{ $user->name }}
+            @if(optional($user->patient)->mrn)
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-2">
+                    MRN: {{ $user->patient->mrn }}
+                </span>
+            @endif
+        </p>
     </div>
     <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="{{ route('patient.medical-reports.index') }}" class="btn btn-outline-primary d-inline-flex align-items-center">
+            <i class="ti ti-file-medical me-1"></i>Medical Records
+        </a>
         <a href="{{ route('appointments.create') }}" class="btn btn-primary d-inline-flex align-items-center">
             <i class="ti ti-plus me-1"></i>New Appointment
         </a>

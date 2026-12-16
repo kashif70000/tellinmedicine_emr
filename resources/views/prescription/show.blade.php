@@ -30,6 +30,18 @@
 {{-- ── Prescription Card ───────────────────────────────────────────────── --}}
 <div class="row justify-content-center">
     <div class="col-lg-10">
+        @php
+            $faxUser = auth()->user();
+            $canFaxRx = $faxUser && ($faxUser->role === 'admin' || ($faxUser->role === 'doctor' && (int) $prescription->doctor_id === (int) optional($faxUser->doctor)->id));
+        @endphp
+        @include('fax._order_fax_panel', [
+            'order' => $prescription,
+            'recipientLabel' => 'Pharmacy',
+            'destinationFax' => $prescription->destination_pharmacy_fax,
+            'sendRoute' => route('prescriptions.fax', $prescription->id),
+            'refreshRoute' => route('prescriptions.fax-status', $prescription->id),
+            'canFax' => $canFaxRx,
+        ])
         <div class="card shadow-sm" id="prescription-print">
             <div class="card-body">
 
@@ -135,9 +147,9 @@
                                 </p>
                             @endif
                             <p class="mb-0 text-dark">
-                                Patient ID
+                                MRN
                                 <span class="text-muted">
-                                    PT{{ str_pad($prescription->patient_id, 4, '0', STR_PAD_LEFT) }}
+                                    {{ optional($prescription->patient)->mrn ?: ('PT' . str_pad($prescription->patient_id, 4, '0', STR_PAD_LEFT)) }}
                                 </span>
                             </p>
                         </div>

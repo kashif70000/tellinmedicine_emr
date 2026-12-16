@@ -24,11 +24,16 @@ class LabOrder extends Model
         'laboratory_state_snapshot',
         'laboratory_postal_code_snapshot',
         'laboratory_phone_snapshot',
+        'laboratory_fax_snapshot',
         'laboratory_selected_at',
         'laboratory_selected_by',
         'email_status',
         'email_sent_at',
         'email_error',
+        'fax_status',
+        'fax_job_id',
+        'fax_sent_at',
+        'fax_error',
     ];
 
     protected function casts(): array
@@ -37,6 +42,7 @@ class LabOrder extends Model
             'ordered_at' => 'datetime',
             'laboratory_selected_at' => 'datetime',
             'email_sent_at' => 'datetime',
+            'fax_sent_at' => 'datetime',
         ];
     }
 
@@ -68,6 +74,24 @@ class LabOrder extends Model
     public function labTests()
     {
         return $this->belongsToMany(LabTest::class, 'lab_order_items');
+    }
+
+    public function faxTransmissions()
+    {
+        return $this->morphMany(FaxTransmission::class, 'faxable')->latest();
+    }
+
+    public function latestFaxTransmission()
+    {
+        return $this->morphOne(FaxTransmission::class, 'faxable')->latestOfMany();
+    }
+
+    /**
+     * Get destination laboratory fax (snapshot or relational fallback).
+     */
+    public function getDestinationLaboratoryFaxAttribute(): ?string
+    {
+        return $this->laboratory_fax_snapshot ?: $this->laboratory?->fax;
     }
 
     /**

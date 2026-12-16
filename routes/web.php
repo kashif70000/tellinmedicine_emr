@@ -11,9 +11,12 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\PatientController;
+use App\Http\Controllers\PatientMedicalReportController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\DoctorScheduleController;
 use App\Http\Controllers\PrescriptionController;
+use App\Http\Controllers\FaxWebhookController;
+use App\Http\Controllers\Admin\AdminFaxLogController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\RatingController;
@@ -26,6 +29,7 @@ use App\Http\Controllers\ChangePasswordController;
 use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\PatientPreferenceController;
 use App\Http\Controllers\Admin\DirectoryScraperController;
+use App\Http\Controllers\Admin\LocationsController;
 use App\Http\Controllers\Admin\NpiVerificationController;
 use App\Http\Controllers\Admin\DoctorLicenseLookupController;
 use App\Http\Controllers\Admin\LicenseVerificationController;
@@ -128,6 +132,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/patient/laboratories/search', [PatientPreferenceController::class, 'searchLaboratories'])->name('patient.laboratories.search');
     Route::post('/patient/preferred-laboratory', [PatientPreferenceController::class, 'savePreferredLaboratory'])->name('patient.preferred-laboratory.store');
     Route::delete('/patient/preferred-laboratory', [PatientPreferenceController::class, 'removePreferredLaboratory'])->name('patient.preferred-laboratory.destroy');
+
+    // Patient Medical Reports routes
+    Route::get('/patient/medical-reports', [PatientMedicalReportController::class, 'index'])->name('patient.medical-reports.index');
+    Route::post('/patient/medical-reports', [PatientMedicalReportController::class, 'store'])->name('patient.medical-reports.store');
+    Route::get('/medical-reports/{report}/file', [PatientMedicalReportController::class, 'file'])->name('medical-reports.file');
+    Route::delete('/patient/medical-reports/{report}', [PatientMedicalReportController::class, 'destroy'])->name('patient.medical-reports.destroy');
     
     Route::post('/mark-verified', [PatientController::class, 'markVerified'])->middleware('auth');
 
@@ -145,6 +155,8 @@ Route::middleware(['auth'])->group(function () {
     // Prescriptions – immutable records (view-only after creation)
     Route::get('prescriptions',          [PrescriptionController::class, 'index'])->name('prescriptions.index');
     Route::get('prescriptions/{prescription}', [PrescriptionController::class, 'show'])->name('prescriptions.show');
+    Route::post('prescriptions/{prescription}/fax', [PrescriptionController::class, 'sendFax'])->name('prescriptions.fax');
+    Route::post('prescriptions/{prescription}/fax-status', [PrescriptionController::class, 'refreshFaxStatus'])->name('prescriptions.fax-status');
 
     // Invoices – immutable records (view-only after auto-creation)
     Route::get('invoices',               [InvoiceController::class, 'index'])->name('invoices.index');
@@ -204,12 +216,30 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/settings/site', [SettingController::class, 'index'])->name('admin.settings.site');
     Route::post('/admin/settings/site', [SettingController::class, 'update'])->name('admin.settings.site.update');
 
-    // Admin Directory Scraper Routes
+    // Admin Locations & Directory Scraper Routes
+    Route::get('/admin/locations/item/{facility}', [LocationsController::class, 'show'])->name('admin.locations.show');
+    Route::get('/admin/locations/{type}/data', [LocationsController::class, 'data'])
+        ->whereIn('type', ['hospitals', 'pharmacies', 'laboratories'])
+        ->name('admin.locations.data');
+    Route::get('/admin/locations/{type}/states', [LocationsController::class, 'states'])
+        ->whereIn('type', ['hospitals', 'pharmacies', 'laboratories'])
+        ->name('admin.locations.states');
+    Route::get('/admin/locations/{type}', [LocationsController::class, 'index'])
+        ->whereIn('type', ['hospitals', 'pharmacies', 'laboratories'])
+        ->name('admin.locations.index');
+
     Route::get('/admin/directory-scraper', [DirectoryScraperController::class, 'index'])->name('admin.directory-scraper.index');
     Route::post('/admin/directory-scraper/scrape', [DirectoryScraperController::class, 'scrape'])->name('admin.directory-scraper.scrape');
     Route::get('/admin/directory-scraper/data', [DirectoryScraperController::class, 'data'])->name('admin.directory-scraper.data');
     Route::get('/admin/directory-scraper/location-suggest', [DirectoryScraperController::class, 'locationSuggest'])->name('admin.directory-scraper.location-suggest');
+
+    // Admin Fax Logs
+    Route::get('/admin/fax-logs', [AdminFaxLogController::class, 'index'])->name('admin.fax-logs.index');
+    Route::post('/admin/fax-logs/{transmission}/refresh', [AdminFaxLogController::class, 'refresh'])->name('admin.fax-logs.refresh');
 });
+
+// FAXAGE Delivery Status Webhook (CSRF-exempt)
+Route::post('/webhooks/faxage', [FaxWebhookController::class, 'handle'])->name('webhooks.faxage');
 
 Route::post('/doctor/update-verification', [DoctorController::class, 'updateVerification'])
     ->middleware('auth')
@@ -238,6 +268,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/prescriptions', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'listPrescriptions'])->name('prescriptions.index');
         Route::get('/prescriptions/{prescription}', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'showPrescription'])->name('prescriptions.show');
         Route::get('/prescriptions/{prescription}/pdf', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'prescriptionPdf'])->name('prescriptions.pdf');
+        Route::post('/prescriptions/{prescription}/fax', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'sendPrescriptionFax'])->name('prescriptions.fax');
+        Route::post('/prescriptions/{prescription}/fax-status', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'refreshPrescriptionFaxStatus'])->name('prescriptions.fax-status');
 
         Route::get('/lab-tests/search', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'searchLabTests'])->name('lab-tests.search');
         Route::get('/laboratories/search', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'searchLaboratories'])->name('laboratories.search');
@@ -245,6 +277,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/lab-orders', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'listLabOrders'])->name('lab-orders.index');
         Route::get('/lab-orders/{labOrder}', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'showLabOrder'])->name('lab-orders.show');
         Route::get('/lab-orders/{labOrder}/pdf', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'labOrderPdf'])->name('lab-orders.pdf');
+        Route::post('/lab-orders/{labOrder}/fax', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'sendLabOrderFax'])->name('lab-orders.fax');
+        Route::post('/lab-orders/{labOrder}/fax-status', [\App\Http\Controllers\DoctorClinicalWorkspaceController::class, 'refreshLabOrderFaxStatus'])->name('lab-orders.fax-status');
     });
 });
 

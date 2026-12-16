@@ -21,6 +21,7 @@ class Prescription extends Model
         'pharmacy_state_snapshot',
         'pharmacy_postal_code_snapshot',
         'pharmacy_phone_snapshot',
+        'pharmacy_fax_snapshot',
         'pharmacy_selected_at',
         'pharmacy_selected_by',
         'diagnosis',
@@ -31,6 +32,10 @@ class Prescription extends Model
         'email_status',
         'email_sent_at',
         'email_error',
+        'fax_status',
+        'fax_job_id',
+        'fax_sent_at',
+        'fax_error',
     ];
 
     protected function casts(): array
@@ -39,6 +44,7 @@ class Prescription extends Model
             'medicines' => 'array',
             'pharmacy_selected_at' => 'datetime',
             'email_sent_at' => 'datetime',
+            'fax_sent_at' => 'datetime',
         ];
     }
 
@@ -60,6 +66,24 @@ class Prescription extends Model
     public function pharmacy()
     {
         return $this->belongsTo(Pharmacy::class);
+    }
+
+    public function faxTransmissions()
+    {
+        return $this->morphMany(FaxTransmission::class, 'faxable')->latest();
+    }
+
+    public function latestFaxTransmission()
+    {
+        return $this->morphOne(FaxTransmission::class, 'faxable')->latestOfMany();
+    }
+
+    /**
+     * Get destination pharmacy fax (snapshot or relational fallback).
+     */
+    public function getDestinationPharmacyFaxAttribute(): ?string
+    {
+        return $this->pharmacy_fax_snapshot ?: $this->pharmacy?->fax;
     }
 
     /**

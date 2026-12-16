@@ -7,6 +7,7 @@ use App\Models\Patient;
 use App\Models\PatientLaboratory;
 use App\Models\PatientPharmacy;
 use App\Models\Pharmacy;
+use App\Services\DirectoryFacilitySyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,35 +28,8 @@ class PatientPreferenceController extends Controller
             ]);
         }
 
-        $results = Pharmacy::query()
-            ->select([
-                'id',
-                'name',
-                'street_address',
-                'city',
-                'state',
-                'postal_code',
-                'phone',
-            ])
-            ->where(function ($q) use ($query) {
-                $q->where('name', 'like', "%{$query}%")
-                    ->orWhere('street_address', 'like', "%{$query}%")
-                    ->orWhere('city', 'like', "%{$query}%")
-                    ->orWhere('state', 'like', "%{$query}%")
-                    ->orWhere('postal_code', 'like', "%{$query}%")
-                    ->orWhere('phone', 'like', "%{$query}%");
-            })
-            ->orderByRaw("
-                CASE 
-                    WHEN name = ? THEN 1
-                    WHEN name LIKE ? THEN 2
-                    WHEN city LIKE ? THEN 3
-                    ELSE 4
-                END
-            ", [$query, "{$query}%", "{$query}%"])
-            ->orderBy('name', 'asc')
-            ->limit(15)
-            ->get()
+        $results = app(DirectoryFacilitySyncService::class)
+            ->searchPharmaciesForClinical($query, 15)
             ->map(function ($pharmacy) {
                 return [
                     'id' => $pharmacy->id,
@@ -169,37 +143,8 @@ class PatientPreferenceController extends Controller
             ]);
         }
 
-        $results = Laboratory::query()
-            ->select([
-                'id',
-                'name',
-                'category',
-                'street_address',
-                'city',
-                'state',
-                'postal_code',
-                'phone',
-            ])
-            ->where(function ($q) use ($query) {
-                $q->where('name', 'like', "%{$query}%")
-                    ->orWhere('category', 'like', "%{$query}%")
-                    ->orWhere('street_address', 'like', "%{$query}%")
-                    ->orWhere('city', 'like', "%{$query}%")
-                    ->orWhere('state', 'like', "%{$query}%")
-                    ->orWhere('postal_code', 'like', "%{$query}%")
-                    ->orWhere('phone', 'like', "%{$query}%");
-            })
-            ->orderByRaw("
-                CASE 
-                    WHEN name = ? THEN 1
-                    WHEN name LIKE ? THEN 2
-                    WHEN city LIKE ? THEN 3
-                    ELSE 4
-                END
-            ", [$query, "{$query}%", "{$query}%"])
-            ->orderBy('name', 'asc')
-            ->limit(15)
-            ->get()
+        $results = app(DirectoryFacilitySyncService::class)
+            ->searchLaboratoriesForClinical($query, 15)
             ->map(function ($lab) {
                 return [
                     'id' => $lab->id,

@@ -115,6 +115,7 @@ class PrescriptionService
                 'pharmacy_state_snapshot' => $pharmacy->state,
                 'pharmacy_postal_code_snapshot' => $pharmacy->postal_code,
                 'pharmacy_phone_snapshot' => $pharmacy->phone,
+                'pharmacy_fax_snapshot' => $pharmacy->fax,
                 'pharmacy_selected_at' => now(),
                 'pharmacy_selected_by' => $doctor->user_id,
                 'diagnosis' => trim((string) ($data['diagnosis'] ?? '')) ?: null,
@@ -123,6 +124,7 @@ class PrescriptionService
                 'status' => $data['status'] ?? 'finalized',
                 'source' => $data['source'] ?? 'patient_profile',
                 'email_status' => 'pending',
+                'fax_status' => 'not_sent',
             ]);
         });
 

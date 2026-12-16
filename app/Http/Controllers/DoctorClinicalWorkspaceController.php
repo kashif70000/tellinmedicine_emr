@@ -10,6 +10,9 @@ use App\Models\Medicine;
 use App\Models\Patient;
 use App\Models\Pharmacy;
 use App\Models\Prescription;
+use App\Services\DirectoryFacilitySyncService;
+use App\Services\Fax\FaxageService;
+use App\Services\Fax\OrderFaxService;
 use App\Services\LabOrderService;
 use App\Services\PrescriptionService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,6 +25,8 @@ class DoctorClinicalWorkspaceController extends Controller
     public function __construct(
         protected PrescriptionService $prescriptionService,
         protected LabOrderService $labOrderService,
+        protected OrderFaxService $orderFaxService,
+        protected FaxageService $faxageService,
     ) {}
 
     /**
@@ -57,6 +62,7 @@ class DoctorClinicalWorkspaceController extends Controller
                 'state' => $pharmacy->state,
                 'postal_code' => $pharmacy->postal_code,
                 'phone' => $pharmacy->phone,
+                'fax' => $this->faxageService->formatFaxDisplay($pharmacy->fax),
             ] : null,
             'preferred_laboratory' => $laboratory ? [
                 'id' => $laboratory->id,
@@ -67,6 +73,7 @@ class DoctorClinicalWorkspaceController extends Controller
                 'state' => $laboratory->state,
                 'postal_code' => $laboratory->postal_code,
                 'phone' => $laboratory->phone,
+                'fax' => $this->faxageService->formatFaxDisplay($laboratory->fax),
             ] : null,
         ]);
     }
@@ -224,17 +231,8 @@ class DoctorClinicalWorkspaceController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $pharmacies = Pharmacy::query()
-            ->where(function ($q) use ($term) {
-                $q->where('name', 'LIKE', "%{$term}%")
-                    ->orWhere('street_address', 'LIKE', "%{$term}%")
-                    ->orWhere('city', 'LIKE', "%{$term}%")
-                    ->orWhere('state', 'LIKE', "%{$term}%")
-                    ->orWhere('postal_code', 'LIKE', "%{$term}%")
-                    ->orWhere('phone', 'LIKE', "%{$term}%");
-            })
-            ->limit(15)
-            ->get();
+        $pharmacies = app(DirectoryFacilitySyncService::class)
+            ->searchPharmaciesForClinical($term, 15);
 
         $results = $pharmacies->map(function ($pharmacy) {
             return [
@@ -246,6 +244,7 @@ class DoctorClinicalWorkspaceController extends Controller
                 'state' => $pharmacy->state,
                 'postal_code' => $pharmacy->postal_code,
                 'phone' => $pharmacy->phone,
+                'fax' => $this->faxageService->formatFaxDisplay($pharmacy->fax),
             ];
         })->values();
 
@@ -272,6 +271,10 @@ class DoctorClinicalWorkspaceController extends Controller
                 'medication_count' => $prescription->medication_count,
                 'status' => $prescription->status,
                 'email_status' => $prescription->email_status,
+                'fax_status' => $prescription->fax_status ?? 'not_sent',
+                'destination_fax' => $this->faxageService->formatFaxDisplay($prescription->destination_pharmacy_fax),
+                'fax_send_url' => route('doctor.clinical.prescriptions.fax', [$patient->getRouteKey(), $prescription->id]),
+                'fax_status_url' => route('doctor.clinical.prescriptions.fax-status', [$patient->getRouteKey(), $prescription->id]),
             ],
         ]);
     }
@@ -284,7 +287,7 @@ class DoctorClinicalWorkspaceController extends Controller
         $doctor = $this->authorizeDoctor();
 
         $prescriptions = Prescription::where('patient_id', $patient->id)
-            ->with(['doctor.user', 'pharmacy'])
+            ->with(['doctor.user', 'pharmacy', 'latestFaxTransmission'])
             ->latest()
             ->get();
 
@@ -298,8 +301,15 @@ class DoctorClinicalWorkspaceController extends Controller
                 'medication_count' => $rx->medication_count,
                 'status' => ucfirst($rx->status ?? 'finalized'),
                 'email_status' => ucfirst($rx->email_status ?? 'pending'),
+                'fax_status' => $rx->fax_status ?? 'not_sent',
+                'fax_job_id' => $rx->fax_job_id,
+                'fax_sent_at' => $rx->fax_sent_at?->format('M d, Y h:i A'),
+                'fax_error' => $rx->fax_error,
+                'destination_fax' => $this->faxageService->formatFaxDisplay($rx->destination_pharmacy_fax),
                 'view_url' => route('prescriptions.show', $rx->id),
                 'pdf_url' => route('doctor.clinical.prescriptions.pdf', [$patient->getRouteKey(), $rx->id]),
+                'fax_send_url' => route('doctor.clinical.prescriptions.fax', [$patient->getRouteKey(), $rx->id]),
+                'fax_status_url' => route('doctor.clinical.prescriptions.fax-status', [$patient->getRouteKey(), $rx->id]),
             ];
         });
 
@@ -335,7 +345,7 @@ class DoctorClinicalWorkspaceController extends Controller
 
         $prescription->loadMissing(['patient.user', 'doctor.user', 'pharmacy']);
 
-        $pdf = Pdf::loadView('prescription.show', [
+        $pdf = Pdf::loadView('fax.prescription_pdf', [
             'prescription' => $prescription,
         ]);
 
@@ -393,18 +403,8 @@ class DoctorClinicalWorkspaceController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $laboratories = Laboratory::query()
-            ->where(function ($q) use ($term) {
-                $q->where('name', 'LIKE', "%{$term}%")
-                    ->orWhere('category', 'LIKE', "%{$term}%")
-                    ->orWhere('street_address', 'LIKE', "%{$term}%")
-                    ->orWhere('city', 'LIKE', "%{$term}%")
-                    ->orWhere('state', 'LIKE', "%{$term}%")
-                    ->orWhere('postal_code', 'LIKE', "%{$term}%")
-                    ->orWhere('phone', 'LIKE', "%{$term}%");
-            })
-            ->limit(15)
-            ->get();
+        $laboratories = app(DirectoryFacilitySyncService::class)
+            ->searchLaboratoriesForClinical($term, 15);
 
         $results = $laboratories->map(function ($lab) {
             return [
@@ -417,6 +417,7 @@ class DoctorClinicalWorkspaceController extends Controller
                 'state' => $lab->state,
                 'postal_code' => $lab->postal_code,
                 'phone' => $lab->phone,
+                'fax' => $this->faxageService->formatFaxDisplay($lab->fax),
             ];
         })->values();
 
@@ -443,6 +444,10 @@ class DoctorClinicalWorkspaceController extends Controller
                 'test_count' => $labOrder->test_count,
                 'status' => $labOrder->status,
                 'email_status' => $labOrder->email_status,
+                'fax_status' => $labOrder->fax_status ?? 'not_sent',
+                'destination_fax' => $this->faxageService->formatFaxDisplay($labOrder->destination_laboratory_fax),
+                'fax_send_url' => route('doctor.clinical.lab-orders.fax', [$patient->getRouteKey(), $labOrder->id]),
+                'fax_status_url' => route('doctor.clinical.lab-orders.fax-status', [$patient->getRouteKey(), $labOrder->id]),
             ],
         ]);
     }
@@ -455,7 +460,7 @@ class DoctorClinicalWorkspaceController extends Controller
         $doctor = $this->authorizeDoctor();
 
         $orders = LabOrder::where('patient_id', $patient->id)
-            ->with(['doctor.user', 'laboratory', 'items'])
+            ->with(['doctor.user', 'laboratory', 'items', 'latestFaxTransmission'])
             ->latest()
             ->get();
 
@@ -469,8 +474,15 @@ class DoctorClinicalWorkspaceController extends Controller
                 'test_count' => $order->items->count(),
                 'status' => ucfirst($order->status ?? 'ordered'),
                 'email_status' => ucfirst($order->email_status ?? 'pending'),
+                'fax_status' => $order->fax_status ?? 'not_sent',
+                'fax_job_id' => $order->fax_job_id,
+                'fax_sent_at' => $order->fax_sent_at?->format('M d, Y h:i A'),
+                'fax_error' => $order->fax_error,
+                'destination_fax' => $this->faxageService->formatFaxDisplay($order->destination_laboratory_fax),
                 'view_url' => route('doctor.clinical.lab-orders.show', [$patient->getRouteKey(), $order->id]),
                 'pdf_url' => route('doctor.clinical.lab-orders.pdf', [$patient->getRouteKey(), $order->id]),
+                'fax_send_url' => route('doctor.clinical.lab-orders.fax', [$patient->getRouteKey(), $order->id]),
+                'fax_status_url' => route('doctor.clinical.lab-orders.fax-status', [$patient->getRouteKey(), $order->id]),
             ];
         });
 
@@ -504,12 +516,106 @@ class DoctorClinicalWorkspaceController extends Controller
 
         $labOrder->loadMissing(['patient.user', 'doctor.user', 'laboratory', 'items']);
 
-        $pdf = Pdf::loadView('lab_orders.report', [
+        $pdf = Pdf::loadView('fax.lab_order_pdf', [
             'labOrder' => $labOrder,
             'patient' => $patient,
             'doctor' => $labOrder->doctor,
         ]);
 
         return $pdf->stream('lab-requisition-' . ($labOrder->reference_number ?: $labOrder->id) . '.pdf');
+    }
+
+    /**
+     * Manually send a prescription via FAXAGE.
+     */
+    public function sendPrescriptionFax(Request $request, Patient $patient, Prescription $prescription)
+    {
+        $this->authorizeDoctor();
+        abort_unless($prescription->patient_id === $patient->id, 404);
+
+        return $this->dispatchFaxResponse($request, $prescription, $request->input('fax_number'));
+    }
+
+    /**
+     * Poll latest FAXAGE status for a prescription.
+     */
+    public function refreshPrescriptionFaxStatus(Request $request, Patient $patient, Prescription $prescription)
+    {
+        $this->authorizeDoctor();
+        abort_unless($prescription->patient_id === $patient->id, 404);
+
+        return $this->refreshFaxStatusResponse($request, $prescription);
+    }
+
+    /**
+     * Manually send a lab order via FAXAGE.
+     */
+    public function sendLabOrderFax(Request $request, Patient $patient, LabOrder $labOrder)
+    {
+        $this->authorizeDoctor();
+        abort_unless($labOrder->patient_id === $patient->id, 404);
+
+        return $this->dispatchFaxResponse($request, $labOrder, $request->input('fax_number'));
+    }
+
+    /**
+     * Poll latest FAXAGE status for a lab order.
+     */
+    public function refreshLabOrderFaxStatus(Request $request, Patient $patient, LabOrder $labOrder)
+    {
+        $this->authorizeDoctor();
+        abort_unless($labOrder->patient_id === $patient->id, 404);
+
+        return $this->refreshFaxStatusResponse($request, $labOrder);
+    }
+
+    protected function dispatchFaxResponse(Request $request, Prescription|LabOrder $order, ?string $faxOverride)
+    {
+        $transmission = $this->orderFaxService->sendOrderFax($order, Auth::user(), $faxOverride);
+        $ok = $transmission->status !== 'failed';
+        $message = $ok
+            ? ($transmission->status_detail ?: 'Fax submitted to FAXAGE.')
+            : ($transmission->status_detail ?: 'Fax submission failed.');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => $ok,
+                'message' => $message,
+                'fax' => [
+                    'status' => $transmission->status,
+                    'job_id' => $transmission->job_id,
+                    'mode' => $transmission->mode,
+                    'recipient_fax' => $transmission->formatted_recipient_fax,
+                    'sent_at' => $transmission->sent_at?->format('M d, Y h:i A'),
+                    'detail' => $transmission->status_detail,
+                ],
+            ], $ok ? 200 : 422);
+        }
+
+        return redirect()->back()->with($ok ? 'success' : 'error', $message);
+    }
+
+    protected function refreshFaxStatusResponse(Request $request, Prescription|LabOrder $order)
+    {
+        $transmission = $this->orderFaxService->refreshStatus($order);
+        $message = $transmission->status_detail ?: ('Fax status: ' . ucfirst($transmission->status));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'fax' => [
+                    'status' => $transmission->status,
+                    'job_id' => $transmission->job_id,
+                    'mode' => $transmission->mode,
+                    'recipient_fax' => $transmission->formatted_recipient_fax,
+                    'sent_at' => $transmission->sent_at?->format('M d, Y h:i A'),
+                    'completed_at' => $transmission->completed_at?->format('M d, Y h:i A'),
+                    'detail' => $transmission->status_detail,
+                ],
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 }

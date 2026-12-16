@@ -17,8 +17,13 @@
             <div class="settings-wrapper d-flex">
 
                 <div class="card flex-fill mb-0 border-0 bg-light-500 shadow-none">
-                    <div class="card-header border-bottom px-0 mx-3">
-                        <h5 class="fw-bold">Basic Information</h5>
+                    <div class="card-header border-bottom px-0 mx-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="fw-bold mb-0">Basic Information</h5>
+                        @if($patient->ensureMrn())
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                                <i class="ti ti-id me-1"></i> MRN: {{ $patient->mrn }}
+                            </span>
+                        @endif
                     </div>
                     <div class="card-body px-0 mx-3">
                         <form action="{{ route('profile.update', $patient->user->uuid) }}" method="POST" enctype="multipart/form-data">

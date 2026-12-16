@@ -7,8 +7,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use App\Models\Prescription;
 use App\Models\Invoice;
+use App\Models\PatientMedicalReport;
 use App\Policies\PrescriptionPolicy;
 use App\Policies\InvoicePolicy;
+use App\Policies\PatientMedicalReportPolicy;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Prescription::class, PrescriptionPolicy::class);
         Gate::policy(Invoice::class, InvoicePolicy::class);
+        Gate::policy(PatientMedicalReport::class, PatientMedicalReportPolicy::class);
         date_default_timezone_set('Asia/Karachi');
         config(['app.timezone' => 'Asia/Karachi']);
 

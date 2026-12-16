@@ -82,12 +82,12 @@
                                         @endif
 
                                         <div class="mb-3">
-                                            <label class="form-label">Email Address</label>
+                                            <label class="form-label">Email Address or Patient MRN</label>
                                             <div class="input-group">
                                                 <span class="input-group-text border-end-0 bg-white">
                                                     <i class="ti ti-mail fs-14 text-dark"></i>
                                                 </span>
-                                                <input type="email" name="email" value="{{ old('email') }}" class="form-control border-start-0 ps-0 @error('email') is-invalid @enderror" placeholder="Enter Email Address" required autocomplete="email" autofocus>
+                                                <input type="text" name="email" value="{{ old('email') }}" class="form-control border-start-0 ps-0 @error('email') is-invalid @enderror" placeholder="Enter Email or 7-digit MRN" required autocomplete="username" autofocus>
                                             </div>
                                             @error('email')
                                                 <div class="invalid-feedback d-block">{{ $message }}</div>

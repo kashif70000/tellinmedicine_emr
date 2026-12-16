@@ -41,6 +41,20 @@
 {{-- ── Lab Order Card ──────────────────────────────────────────────────── --}}
 <div class="row justify-content-center">
     <div class="col-lg-10">
+        @php
+            $faxUser = auth()->user();
+            $canFaxLab = $faxUser && $faxUser->role === 'doctor' && $patientObj;
+        @endphp
+        @if($canFaxLab)
+            @include('fax._order_fax_panel', [
+                'order' => $labOrder,
+                'recipientLabel' => 'Laboratory',
+                'destinationFax' => $labOrder->destination_laboratory_fax,
+                'sendRoute' => route('doctor.clinical.lab-orders.fax', [$patientObj->getRouteKey(), $labOrder->id]),
+                'refreshRoute' => route('doctor.clinical.lab-orders.fax-status', [$patientObj->getRouteKey(), $labOrder->id]),
+                'canFax' => true,
+            ])
+        @endif
         <div class="card shadow-sm" id="laborder-print">
             <div class="card-body">
 
@@ -142,9 +156,9 @@
                                 </p>
                             @endif
                             <p class="mb-0 text-dark">
-                                Patient ID
+                                MRN
                                 <span class="text-muted">
-                                    PT{{ str_pad(optional($patientObj)->id ?? $labOrder->patient_id, 4, '0', STR_PAD_LEFT) }}
+                                    {{ optional($patientObj)->mrn ?: ('PT' . str_pad(optional($patientObj)->id ?? $labOrder->patient_id, 4, '0', STR_PAD_LEFT)) }}
                                 </span>
                             </p>
                         </div>

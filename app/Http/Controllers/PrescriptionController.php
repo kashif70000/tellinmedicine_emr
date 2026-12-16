@@ -4,11 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Prescription;
 use App\Models\Appointment;
+use App\Services\Fax\OrderFaxService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class PrescriptionController extends Controller
 {
+    public function __construct(
+        protected OrderFaxService $orderFaxService
+    ) {}
     // ─── INDEX ─────────────────────────
 
     public function index()
@@ -72,10 +76,76 @@ class PrescriptionController extends Controller
             'appointment.patient.user',
             'appointment.doctor.user',
             'doctor.user',
-            'patient.user'
+            'patient.user',
+            'pharmacy',
+            'latestFaxTransmission'
         );
 
         return view('prescription.show', compact('prescription'));
+    }
+
+    /**
+     * Send or resend a prescription via FAXAGE (doctor/admin only).
+     */
+    public function sendFax(Request $request, Prescription $prescription)
+    {
+        $this->authorizeFaxAction($prescription);
+
+        $transmission = $this->orderFaxService->sendOrderFax(
+            $prescription,
+            Auth::user(),
+            $request->input('fax_number')
+        );
+
+        $ok = $transmission->status !== 'failed';
+        $message = $transmission->status_detail ?: ($ok ? 'Fax queued successfully.' : 'Fax submission failed.');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => $ok,
+                'message' => $message,
+                'fax_status' => $transmission->status,
+                'job_id' => $transmission->job_id,
+            ], $ok ? 200 : 422);
+        }
+
+        return redirect()
+            ->route('prescriptions.show', $prescription->id)
+            ->with($ok ? 'success' : 'error', $message);
+    }
+
+    /**
+     * Refresh FAXAGE status for a prescription (doctor/admin only).
+     */
+    public function refreshFaxStatus(Request $request, Prescription $prescription)
+    {
+        $this->authorizeFaxAction($prescription);
+
+        $transmission = $this->orderFaxService->refreshStatus($prescription);
+        $message = $transmission->status_detail ?: ('Fax status: ' . ucfirst($transmission->status));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'fax_status' => $transmission->status,
+                'job_id' => $transmission->job_id,
+            ]);
+        }
+
+        return redirect()
+            ->route('prescriptions.show', $prescription->id)
+            ->with('success', $message);
+    }
+
+    protected function authorizeFaxAction(Prescription $prescription): void
+    {
+        $user = Auth::user();
+        $isAllowed = $user
+            && ($user->role === 'admin'
+                || ($user->role === 'doctor' && (int) $prescription->doctor_id === (int) optional($user->doctor)->id));
+
+        abort_unless($isAllowed, 403, 'Only the prescribing doctor or an administrator can send prescription faxes.');
     }
 
     // ─── LIVE STORE (DOCTOR ONLY) ───────────────────────────
